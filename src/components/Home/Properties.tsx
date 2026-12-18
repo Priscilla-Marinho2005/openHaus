@@ -38,10 +38,28 @@ function matchesFilters(item: CatalogCard, filters: FilterState) {
 }
 
 function getPageSize() {
-    if (typeof window === "undefined") return 3;
-    if (window.matchMedia("(min-width: 1024px)").matches) return 3;
-    if (window.matchMedia("(min-width: 768px)").matches) return 2;
-    return 1;
+    if (typeof window === "undefined") return 9;
+    if (window.matchMedia("(min-width: 1024px)").matches) return 9;
+    if (window.matchMedia("(min-width: 768px)").matches) return 6;
+    return 3;
+}
+
+function getVisiblePages(current: number, total: number): Array<number | "ellipsis"> {
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, index) => index + 1);
+    }
+
+    const pages: Array<number | "ellipsis"> = [1];
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+
+    if (start > 2) pages.push("ellipsis");
+    for (let pageNumber = start; pageNumber <= end; pageNumber += 1) {
+        pages.push(pageNumber);
+    }
+    if (end < total - 1) pages.push("ellipsis");
+    pages.push(total);
+    return pages;
 }
 
 function CatalogGrid({ items }: { items: CatalogCard[] }) {
@@ -52,6 +70,7 @@ function CatalogGrid({ items }: { items: CatalogCard[] }) {
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const currentPage = Math.min(page, totalPages);
     const visible = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const visiblePages = getVisiblePages(currentPage, totalPages);
 
     useEffect(() => {
         const update = () => setPageSize(getPageSize());
@@ -61,7 +80,7 @@ function CatalogGrid({ items }: { items: CatalogCard[] }) {
 
     useEffect(() => {
         setPage(1);
-    }, [items]);
+    }, [items, pageSize]);
 
     const goToPage = (nextPage: number) => {
         setPage(nextPage);
@@ -78,32 +97,46 @@ function CatalogGrid({ items }: { items: CatalogCard[] }) {
                         key={`${item.kind}-${item.id}`}
                         data-reveal
                         data-reveal-delay={index * 90}
-                        className="reveal"
+                        className="reveal h-full"
                     >
                         <PropertyCard item={item} parallax={index === 0} />
                     </div>
                 ))}
             </div>
             {totalPages > 1 ? (
-                <div className="mt-12 flex items-center justify-center gap-2">
+                <nav
+                    className="mt-12 flex max-w-full flex-wrap items-center justify-center gap-2"
+                    aria-label="Paginação do catálogo"
+                >
                     <button
                         type="button"
                         onClick={() => goToPage(Math.max(1, currentPage - 1))}
                         disabled={currentPage === 1}
                         aria-label="Página anterior"
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition hover:border-secondary hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30"
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white transition hover:border-secondary hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30"
                     >
                         <FiChevronLeft />
                     </button>
-                    {Array.from({ length: totalPages }, (_, index) => {
-                        const pageNumber = index + 1;
+                    {visiblePages.map((pageNumber, index) => {
+                        if (pageNumber === "ellipsis") {
+                            return (
+                                <span
+                                    key={`ellipsis-${index}`}
+                                    className="flex h-10 min-w-8 items-center justify-center text-sm text-gray"
+                                    aria-hidden="true"
+                                >
+                                    …
+                                </span>
+                            );
+                        }
                         const isActive = pageNumber === currentPage;
                         return (
                             <button
                                 key={pageNumber}
                                 type="button"
                                 onClick={() => goToPage(pageNumber)}
-                                className={`flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-medium transition ${
+                                aria-current={isActive ? "page" : undefined}
+                                className={`flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-medium transition ${
                                     isActive
                                         ? "bg-secondary text-white"
                                         : "border border-white/20 text-gray hover:border-secondary hover:text-white"
@@ -118,11 +151,11 @@ function CatalogGrid({ items }: { items: CatalogCard[] }) {
                         onClick={() => goToPage(Math.min(totalPages, currentPage + 1))}
                         disabled={currentPage === totalPages}
                         aria-label="Próxima página"
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition hover:border-secondary hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30"
+                        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 text-white transition hover:border-secondary hover:text-secondary disabled:cursor-not-allowed disabled:opacity-30"
                     >
                         <FiChevronRight />
                     </button>
-                </div>
+                </nav>
             ) : null}
         </>
     );

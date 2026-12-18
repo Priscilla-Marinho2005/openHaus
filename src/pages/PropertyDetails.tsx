@@ -49,6 +49,8 @@ export default function PropertyDetails() {
 
     const [imageIndex, setImageIndex] = useState(0);
 
+    const [photoOpen, setPhotoOpen] = useState(false);
+
     // Controla a planta aberta em tamanho completo
     const [selectedPlan, setSelectedPlan] = useState<{
         title: string;
@@ -77,6 +79,7 @@ useEffect(() => {
 
             setItem(data);
             setImageIndex(0);
+            setPhotoOpen(false);
             setMissing(false);
             setLoading(false);
         })
@@ -93,13 +96,14 @@ useEffect(() => {
     };
 }, [slug, imovelId]);
 
-    // Fecha a planta ao pressionar Esc
+    // Fecha a foto ou a planta ao pressionar Esc
     useEffect(() => {
-        if (!selectedPlan) return;
+        if (!selectedPlan && !photoOpen) return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key === "Escape") {
                 setSelectedPlan(null);
+                setPhotoOpen(false);
             }
         };
 
@@ -108,7 +112,18 @@ useEffect(() => {
         return () => {
             window.removeEventListener("keydown", handleKeyDown);
         };
-    }, [selectedPlan]);
+    }, [selectedPlan, photoOpen]);
+
+    useEffect(() => {
+        if (!selectedPlan && !photoOpen) return;
+
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+
+        return () => {
+            document.body.style.overflow = previousOverflow;
+        };
+    }, [selectedPlan, photoOpen]);
 
     const images = item?.imagens?.length ? item.imagens : [];
 
@@ -293,13 +308,20 @@ useEffect(() => {
                             <div>
                                 <div className="relative h-80 overflow-hidden rounded-2xl bg-white/5 sm:h-105 lg:h-130">
                                     {images[imageIndex] ? (
-                                        <div data-parallax className="h-[118%] -mt-[9%]">
-                                            <img
-                                                src={images[imageIndex]}
-                                                alt={`${item.nome} - foto ${imageIndex + 1}`}
-                                                className="h-full w-full object-cover"
-                                            />
-                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPhotoOpen(true)}
+                                            aria-label={`Ampliar foto ${imageIndex + 1} de ${item.nome}`}
+                                            className="absolute inset-0 cursor-zoom-in"
+                                        >
+                                            <div data-parallax className="h-[118%] mt-[-9%]">
+                                                <img
+                                                    src={images[imageIndex]}
+                                                    alt={`${item.nome} - foto ${imageIndex + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            </div>
+                                        </button>
                                     ) : (
                                         <div className="h-80 w-full sm:h-105 lg:h-130" />
                                     )}
@@ -523,10 +545,9 @@ useEffect(() => {
 
                                 <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
                                     {linked.map((unit) => (
-                                        <PropertyCard
-                                            key={unit.id}
-                                            item={unit}
-                                        />
+                                        <div key={unit.id} className="h-full">
+                                            <PropertyCard item={unit} />
+                                        </div>
                                     ))}
                                 </div>
                             </section>
@@ -534,6 +555,67 @@ useEffect(() => {
                     </>
                 )}
             </main>
+
+            {photoOpen && images[imageIndex] ? (
+                <div
+                    className="fixed inset-0 z-100 flex items-center justify-center bg-black/90 p-4 backdrop-blur-md sm:p-8"
+                    onClick={() => setPhotoOpen(false)}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`${item?.nome ?? "Imóvel"} - foto ${imageIndex + 1}`}
+                >
+                    <button
+                        type="button"
+                        onClick={() => setPhotoOpen(false)}
+                        aria-label="Fechar foto"
+                        className="absolute top-4 right-4 z-10 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-secondary sm:top-6 sm:right-6"
+                    >
+                        <FiX size={24} />
+                    </button>
+
+                    {images.length > 1 ? (
+                        <>
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    prevImage();
+                                }}
+                                aria-label="Foto anterior"
+                                className="absolute top-1/2 left-4 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-primary/70 text-white backdrop-blur-md transition hover:bg-secondary sm:left-6"
+                            >
+                                <FiChevronLeft />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={(event) => {
+                                    event.stopPropagation();
+                                    nextImage();
+                                }}
+                                aria-label="Próxima foto"
+                                className="absolute top-1/2 right-4 z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-primary/70 text-white backdrop-blur-md transition hover:bg-secondary sm:right-6"
+                            >
+                                <FiChevronRight />
+                            </button>
+                        </>
+                    ) : null}
+
+                    <div
+                        className="flex h-full w-full items-center justify-center"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <img
+                            src={images[imageIndex]}
+                            alt={`${item?.nome ?? "Imóvel"} - foto ${imageIndex + 1}`}
+                            className="max-h-[85vh] max-w-full rounded-lg object-contain sm:max-h-[88vh]"
+                        />
+                    </div>
+
+                    <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-4 py-2 text-center text-xs text-white/80 sm:bottom-5 sm:text-sm">
+                        Foto {imageIndex + 1} de {images.length}
+                    </p>
+                </div>
+            ) : null}
 
             {/* Modal para visualizar a planta completa */}
             {selectedPlan && (

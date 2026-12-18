@@ -53,7 +53,7 @@ function sitemapPlugin(tenant: string): Plugin {
 }
 
 const STAGING_API =
-  'http://api-staging-zoneconnection.179.198.111.97.sslip.io'
+  'https://api-zoneconnection-backendzoneconnection-0163c0-179-198-111-97.sslip.io'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
